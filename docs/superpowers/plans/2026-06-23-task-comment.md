@@ -42,6 +42,8 @@
 | `src/features/tasks/components/CommentList.tsx` | CREATE — 코멘트 섹션 |
 | `src/app/(protected)/tasks/[id]/page.tsx` | CREATE — 상세 페이지 |
 | `src/app/(protected)/tasks/[id]/edit/page.tsx` | CREATE — 수정 페이지 |
+| `src/features/tasks/queries.ts` | MODIFY — getDashboardStats 추가 (Task 9) |
+| `src/app/(protected)/dashboard/page.tsx` | MODIFY — 통계 + 최근 Task 표시 (Task 9) |
 
 ---
 
@@ -1210,4 +1212,173 @@ Expected: `✓ Compiled successfully`
 ```bash
 git add src/app/\(protected\)/tasks/\[id\]/edit/
 git commit -m "feat: add task edit page"
+```
+
+---
+
+## Task 9: 대시보드 개선
+
+**의존성:** Task 3 (queries.ts 존재), Task 5 (TaskStatusBadge 존재) 이후 실행
+
+**Files:**
+- Modify: `src/features/tasks/queries.ts`
+- Modify: `src/app/(protected)/dashboard/page.tsx`
+
+**Interfaces:**
+- Consumes:
+  - `prisma` from `@/lib/prisma`
+  - `TaskStatusBadge` from `@/features/tasks/components/TaskStatusBadge`
+  - `getCurrentUser()` from `@/features/users/queries`
+- Produces:
+  - `getDashboardStats(userId: string): Promise<{ my: StatusCount, all: StatusCount, recentTasks: RecentTask[] }>`
+  - `StatusCount = { PENDING: number, IN_PROGRESS: number, DONE: number }`
+  - `RecentTask = { id, title, status, createdAt, creator: { id, name, email } }`
+
+- [ ] **Step 1: getDashboardStats 쿼리 추가**
+
+`src/features/tasks/queries.ts` 에 다음을 추가한다 (기존 내용은 유지):
+
+```typescript
+type StatusCount = { PENDING: number; IN_PROGRESS: number; DONE: number }
+
+function toStatusCount(stats: { status: string; _count: number }[]): StatusCount {
+  return {
+    PENDING: stats.find((s) => s.status === 'PENDING')?._count ?? 0,
+    IN_PROGRESS: stats.find((s) => s.status === 'IN_PROGRESS')?._count ?? 0,
+    DONE: stats.find((s) => s.status === 'DONE')?._count ?? 0,
+  }
+}
+
+export const getDashboardStats = cache(async (userId: string) => {
+  const [myStats, allStats, recentTasks] = await Promise.all([
+    prisma.task.groupBy({
+      by: ['status'],
+      where: { OR: [{ creatorId: userId }, { assigneeId: userId }] },
+      _count: true,
+    }),
+    prisma.task.groupBy({
+      by: ['status'],
+      _count: true,
+    }),
+    prisma.task.findMany({
+      take: 5,
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        createdAt: true,
+        creator: { select: { id: true, name: true, email: true } },
+      },
+    }),
+  ])
+
+  return {
+    my: toStatusCount(myStats),
+    all: toStatusCount(allStats),
+    recentTasks,
+  }
+})
+```
+
+- [ ] **Step 2: 대시보드 페이지 교체**
+
+`src/app/(protected)/dashboard/page.tsx` 를 다음으로 교체한다:
+
+```tsx
+import Link from 'next/link'
+import { getCurrentUser } from '@/features/users/queries'
+import { getDashboardStats } from '@/features/tasks/queries'
+import { TaskStatusBadge } from '@/features/tasks/components/TaskStatusBadge'
+import type { TaskStatus } from '@prisma/client'
+
+const STATUS_LABELS: Record<TaskStatus, string> = {
+  PENDING: '대기',
+  IN_PROGRESS: '진행',
+  DONE: '완료',
+}
+
+const STATUSES: TaskStatus[] = ['PENDING', 'IN_PROGRESS', 'DONE']
+
+export default async function DashboardPage() {
+  const user = await getCurrentUser()
+  if (!user) return null
+
+  const { my, all, recentTasks } = await getDashboardStats(user.id)
+
+  return (
+    <main className="mx-auto max-w-2xl space-y-8 p-8">
+      <h1 className="text-xl font-bold">대시보드</h1>
+
+      <section className="space-y-2">
+        <h2 className="font-semibold text-gray-700">내 Task 현황</h2>
+        <div className="grid grid-cols-3 gap-3">
+          {STATUSES.map((status) => (
+            <div key={status} className="rounded-lg border p-4 text-center">
+              <p className="text-2xl font-bold">{my[status]}</p>
+              <p className="text-sm text-gray-500">{STATUS_LABELS[status]}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-2">
+        <h2 className="font-semibold text-gray-700">전체 현황</h2>
+        <div className="grid grid-cols-3 gap-3">
+          {STATUSES.map((status) => (
+            <div key={status} className="rounded-lg border bg-gray-50 p-4 text-center">
+              <p className="text-2xl font-bold">{all[status]}</p>
+              <p className="text-sm text-gray-500">{STATUS_LABELS[status]}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h2 className="font-semibold text-gray-700">최근 Task</h2>
+          <Link href="/tasks" className="text-sm text-blue-600 hover:underline">
+            전체 보기
+          </Link>
+        </div>
+        <div className="space-y-2">
+          {recentTasks.length === 0 ? (
+            <p className="text-sm text-gray-500">Task가 없습니다.</p>
+          ) : (
+            recentTasks.map((task) => (
+              <Link
+                key={task.id}
+                href={`/tasks/${task.id}`}
+                className="flex items-center justify-between rounded-lg border p-3 hover:bg-gray-50"
+              >
+                <div>
+                  <p className="text-sm font-medium">{task.title}</p>
+                  <p className="text-xs text-gray-500">
+                    {task.creator.name ?? task.creator.email}
+                  </p>
+                </div>
+                <TaskStatusBadge status={task.status} />
+              </Link>
+            ))
+          )}
+        </div>
+      </section>
+    </main>
+  )
+}
+```
+
+- [ ] **Step 3: 타입 체크**
+
+```bash
+npx tsc --noEmit
+```
+
+Expected: 에러 없음
+
+- [ ] **Step 4: 커밋**
+
+```bash
+git add src/features/tasks/queries.ts src/app/\(protected\)/dashboard/page.tsx
+git commit -m "feat: update dashboard with task stats and recent list"
 ```
