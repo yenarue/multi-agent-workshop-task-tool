@@ -1,12 +1,13 @@
 'use server'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { prisma } from '@/lib/prisma'
+import { getPrisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/features/users/queries'
 import { taskCreateSchema, taskUpdateSchema, taskStatusSchema } from './validation'
 import type { FormState } from '@/lib/forms'
 
 export async function createTask(_prev: FormState, formData: FormData): Promise<FormState> {
+  const prisma = getPrisma()
   const user = await getCurrentUser()
   if (!user) redirect('/login')
 
@@ -24,6 +25,7 @@ export async function createTask(_prev: FormState, formData: FormData): Promise<
 }
 
 export async function updateTask(_prev: FormState, formData: FormData): Promise<FormState> {
+  const prisma = getPrisma()
   const user = await getCurrentUser()
   if (!user) redirect('/login')
 
@@ -47,6 +49,7 @@ export async function updateTask(_prev: FormState, formData: FormData): Promise<
 }
 
 export async function deleteTask(taskId: string, _formData: FormData): Promise<void> {
+  const prisma = getPrisma()
   const user = await getCurrentUser()
   if (!user) redirect('/login')
 
@@ -63,6 +66,7 @@ export async function changeTaskStatus(
   newStatus: string,
   _formData: FormData,
 ): Promise<void> {
+  const prisma = getPrisma()
   const user = await getCurrentUser()
   if (!user) redirect('/login')
 

@@ -1,12 +1,13 @@
 'use server'
 import { redirect } from 'next/navigation'
-import { prisma } from '@/lib/prisma'
+import { getPrisma } from '@/lib/prisma'
 import { hashPassword, verifyPassword } from './password'
 import { createSession, deleteSession } from './session'
 import { signupSchema, loginSchema } from './validation'
 import type { FormState } from '@/lib/forms'
 
 export async function signup(_prev: FormState, formData: FormData): Promise<FormState> {
+  const prisma = getPrisma()
   const parsed = signupSchema.safeParse({
     name: (formData.get('name') as string) || undefined,
     email: formData.get('email'),
@@ -27,6 +28,7 @@ export async function signup(_prev: FormState, formData: FormData): Promise<Form
 }
 
 export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
+  const prisma = getPrisma()
   const parsed = loginSchema.safeParse({
     email: formData.get('email'),
     password: formData.get('password'),

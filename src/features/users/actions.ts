@@ -1,7 +1,7 @@
 'use server'
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { prisma } from '@/lib/prisma'
+import { getPrisma } from '@/lib/prisma'
 import { getCurrentUser } from './queries'
 import { hashPassword, verifyPassword } from '@/features/auth/password'
 import { deleteSession } from '@/features/auth/session'
@@ -9,6 +9,7 @@ import { updateProfileSchema, changePasswordSchema } from './validation'
 import type { FormState } from '@/lib/forms'
 
 export async function updateProfile(_prev: FormState, formData: FormData): Promise<FormState> {
+  const prisma = getPrisma()
   const user = await getCurrentUser()
   if (!user) redirect('/login')
 
@@ -24,6 +25,7 @@ export async function updateProfile(_prev: FormState, formData: FormData): Promi
 }
 
 export async function changePassword(_prev: FormState, formData: FormData): Promise<FormState> {
+  const prisma = getPrisma()
   const user = await getCurrentUser()
   if (!user) redirect('/login')
 
@@ -45,6 +47,7 @@ export async function changePassword(_prev: FormState, formData: FormData): Prom
 }
 
 export async function deleteAccount() {
+  const prisma = getPrisma()
   const user = await getCurrentUser()
   if (!user) redirect('/login')
   await prisma.user.delete({ where: { id: user.id } })

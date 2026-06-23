@@ -2,7 +2,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { prisma } from '@/lib/prisma'
+import { getPrisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/features/users/queries'
 import type { FormState } from '@/lib/forms'
 
@@ -11,6 +11,7 @@ const commentSchema = z.object({
 })
 
 export async function addComment(_prev: FormState, formData: FormData): Promise<FormState> {
+  const prisma = getPrisma()
   const user = await getCurrentUser()
   if (!user) redirect('/login')
 
@@ -30,6 +31,7 @@ export async function deleteComment(
   taskId: string,
   _formData: FormData,
 ): Promise<void> {
+  const prisma = getPrisma()
   const user = await getCurrentUser()
   if (!user) redirect('/login')
 
