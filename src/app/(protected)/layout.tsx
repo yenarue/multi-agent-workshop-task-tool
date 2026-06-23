@@ -16,6 +16,9 @@ export default async function ProtectedLayout({ children }: { children: React.Re
           <Link href="/dashboard" className="font-medium hover:underline">
             대시보드
           </Link>
+          <Link href="/tasks" className="font-medium hover:underline">
+            Tasks
+          </Link>
           <Link href="/settings" className="font-medium hover:underline">
             설정
           </Link>
